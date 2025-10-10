@@ -43,7 +43,7 @@ MODEL = "gpt-4o-mini"
 TEMPERATURE = 0.5
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
-SEARCH_KWS = {"k": 5}
+SEARCH_KWS = 5
 
 # ==========================================
 # RAG参照用のデータソース系
