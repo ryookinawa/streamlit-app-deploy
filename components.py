@@ -55,7 +55,7 @@ def display_initial_ai_message():
     with st.chat_message("assistant", avatar="🤖"):
         # メインメッセージ
         st.success("こんにちは。私は社内文書の情報をもとに回答する生成AIチャットボットです。サイドバーで利用目的を選択し、画面下部のチャット欄からメッセージを送信してください。", icon="🤖")
-        
+
         # 注意メッセージ
         st.warning("具体的に入力したほうが期待通りの回答を得やすいです。", icon="⚠️")
 

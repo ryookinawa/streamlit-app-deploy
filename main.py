@@ -57,79 +57,56 @@ if not "initialized" in st.session_state:
 ############################################################
 # 4. 初期表示
 ############################################################
-# CSSで左列の背景色を設定
-
-#root > div:nth-child(1) > div.withScreencast > div > div > section > div.stMainBlockContainer.block-container.st-emotion-cache-1jicfl2.ea3mdgi5 > div > div > div > div.stHorizontalBlock.st-emotion-cache-ocqkz7.e1f1d6gn5 > div.stColumn.st-emotion-cache-17xod8c.e1f1d6gn3
-
+# CSSでサイドバーとメインコンテンツのスタイルを設定
 st.markdown("""
 <style>
-div[data-testid="stColumn"]:first-child {
+section[data-testid="stSidebar"] {
     background-color: #f0f2f6;
-    padding: 20px;
-    min-height: 100vh;
-    height: 100vh;
+    min-width: 365px;
+    max-width: 365px;
 }
 
-div[data-testid="stColumn"]:nth-child(2) {
-    padding-left: 335px;
-    padding-right: 335px;
-    padding-top: 20px;
-    padding-bottom: 20px;
-    min-height: 100vh;
-    height: 100vh;
-    position: relative;
+section[data-testid="stSidebar"] > div {
+    padding-top: 2rem;
 }
 
-div[data-testid="stColumn"]:nth-child(2) .stChatInput {
-    position: absolute;
-    bottom: 20px;
-    left: 1px;
-    right: 270px;
-    z-index: 1000;
+.stMain {
+    padding-left: 23rem;
+    padding-right: 23rem;
+    padding-top: 2rem;
 }
-
-
 </style>
 """, unsafe_allow_html=True)
 
-# 2列レイアウトの作成（5:1の比率）
-col1, col2 = st.columns([2, 8])
-
-with col1:
-
+# サイドバーにモード選択を配置
+with st.sidebar:
     # モード表示
     cn.display_select_mode()
 
+# タイトル表示
+cn.display_app_title()
 
+# AIメッセージの初期表示
+cn.display_initial_ai_message()
 
-with col2:
-    # タイトル表示
-    cn.display_app_title()
+############################################################
+# 5. 会話ログの表示
+############################################################
+try:
+    # 会話ログの表示
+    cn.display_conversation_log()
+except Exception as e:
+    # エラーログの出力
+    logger.error(f"{ct.CONVERSATION_LOG_ERROR_MESSAGE}\n{e}")
+    # エラーメッセージの画面表示
+    st.error(utils.build_error_message(ct.CONVERSATION_LOG_ERROR_MESSAGE), icon=ct.ERROR_ICON)
+    # 後続の処理を中断
+    st.stop()
 
-    # AIメッセージの初期表示
-    cn.display_initial_ai_message()
-
-    ############################################################
-    # 5. 会話ログの表示
-    ############################################################
-    try:
-        # 会話ログの表示
-        cn.display_conversation_log()
-    except Exception as e:
-        # エラーログの出力
-        logger.error(f"{ct.CONVERSATION_LOG_ERROR_MESSAGE}\n{e}")
-        # エラーメッセージの画面表示
-        st.error(utils.build_error_message(ct.CONVERSATION_LOG_ERROR_MESSAGE), icon=ct.ERROR_ICON)
-        # 後続の処理を中断
-        st.stop()
-
-    # チャット入力エリアを一番下に配置
-    st.markdown("<div style='height: 50vh;'></div>", unsafe_allow_html=True)
-    
-    ############################################################
-    # 6. チャット入力の受け付け
-    ############################################################
-    chat_message = st.chat_input(ct.CHAT_INPUT_HELPER_TEXT)
+############################################################
+# 6. チャット入力の受け付け
+############################################################
+chat_message = st.chat_input(ct.CHAT_INPUT_HELPER_TEXT)
 
 
 ############################################################
