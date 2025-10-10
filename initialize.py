@@ -11,6 +11,7 @@ from logging.handlers import TimedRotatingFileHandler
 from uuid import uuid4
 import sys
 import unicodedata
+import csv
 from dotenv import load_dotenv
 import streamlit as st
 from docx import Document
@@ -18,6 +19,7 @@ from langchain_community.document_loaders import WebBaseLoader
 from langchain.text_splitter import CharacterTextSplitter
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import Chroma
+from langchain.schema import Document as LangchainDocument
 import constants as ct
 
 
@@ -52,7 +54,7 @@ def initialize_logger():
     """
     # 指定のログフォルダが存在すれば読み込み、存在しなければ新規作成
     os.makedirs(ct.LOG_DIR_PATH, exist_ok=True)
-    
+
     # 引数に指定した名前のロガー（ログを記録するオブジェクト）を取得
     # 再度別の箇所で呼び出した場合、すでに同じ名前のロガーが存在していれば読み込む
     logger = logging.getLogger(ct.LOGGER_NAME)
@@ -108,7 +110,7 @@ def initialize_retriever():
     # すでにRetrieverが作成済みの場合、後続の処理を中断
     if "retriever" in st.session_state:
         return
-    
+
     # RAGの参照先となるデータソースの読み込み
     docs_all = load_data_sources()
 
@@ -117,10 +119,10 @@ def initialize_retriever():
         doc.page_content = adjust_string(doc.page_content)
         for key in doc.metadata:
             doc.metadata[key] = adjust_string(doc.metadata[key])
-    
+
     # 埋め込みモデルの用意
     embeddings = OpenAIEmbeddings()
-    
+
     # チャンク分割用のオブジェクトを作成
     text_splitter = CharacterTextSplitter(
         chunk_size=ct.CHUNK_SIZE,
@@ -212,8 +214,12 @@ def file_load(path, docs_all):
     # ファイル名（拡張子を含む）を取得
     file_name = os.path.basename(path)
 
+    # 社員名簿.csvの場合はカスタムローダーを使用
+    if file_name == "社員名簿.csv":
+        docs = load_employee_csv(path)
+        docs_all.extend(docs)
     # 想定していたファイル形式の場合のみ読み込む
-    if file_extension in ct.SUPPORTED_EXTENSIONS:
+    elif file_extension in ct.SUPPORTED_EXTENSIONS:
         # ファイルの拡張子に合ったdata loaderを使ってデータ読み込み
         loader = ct.SUPPORTED_EXTENSIONS[file_extension](path)
         docs = loader.load()
@@ -223,10 +229,10 @@ def file_load(path, docs_all):
 def adjust_string(s):
     """
     Windows環境でRAGが正常動作するよう調整
-    
+
     Args:
         s: 調整を行う文字列
-    
+
     Returns:
         調整を行った文字列
     """
@@ -239,6 +245,69 @@ def adjust_string(s):
         s = unicodedata.normalize('NFC', s)
         s = s.encode("cp932", "ignore").decode("cp932")
         return s
-    
+
     # OSがWindows以外の場合はそのまま返す
     return s
+
+
+def load_employee_csv(path):
+    """
+    社員名簿CSVを1つのドキュメントに統合して読み込む
+
+    Args:
+        path: CSVファイルのパス
+
+    Returns:
+        統合されたドキュメントのリスト
+    """
+    with open(path, 'r', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+
+    # 部署ごとにグループ化
+    departments = {}
+    for row in rows:
+        dept = row.get('部署', '不明')
+        if dept not in departments:
+            departments[dept] = []
+        departments[dept].append(row)
+
+    # 各部署ごとに1つのドキュメントを作成
+    documents = []
+    for dept, employees in departments.items():
+        # 検索精度向上のためのテキスト構築
+        content_parts = [f"【{dept}の従業員一覧】\n"]
+        content_parts.append(f"この部署には{len(employees)}名の従業員が所属しています。\n")
+
+        for emp in employees:
+            emp_info = (
+                f"\n社員ID: {emp.get('社員ID', '')}\n"
+                f"氏名: {emp.get('氏名（フルネーム）', '')}\n"
+                f"部署: {emp.get('部署', '')}\n"
+                f"役職: {emp.get('役職', '')}\n"
+                f"従業員区分: {emp.get('従業員区分', '')}\n"
+                f"メールアドレス: {emp.get('メールアドレス', '')}\n"
+                f"年齢: {emp.get('年齢', '')}歳\n"
+                f"性別: {emp.get('性別', '')}\n"
+                f"入社日: {emp.get('入社日', '')}\n"
+                f"スキルセット: {emp.get('スキルセット', '')}\n"
+                f"保有資格: {emp.get('保有資格', '')}\n"
+                f"大学名: {emp.get('大学名', '')}\n"
+                f"学部・学科: {emp.get('学部・学科', '')}\n"
+                f"---"
+            )
+            content_parts.append(emp_info)
+
+        page_content = "\n".join(content_parts)
+
+        # メタデータ
+        metadata = {
+            "source": path,
+            "department": dept,
+            "employee_count": len(employees)
+        }
+
+        doc = LangchainDocument(page_content=page_content, metadata=metadata)
+        documents.append(doc)
+
+    return documents
